@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Pharmacies de garde — PharmaGuide{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-guard">
+    <div class="page-header-inner">
+        <h1 class="page-title"><span class="page-title-icon">🛡️</span> Pharmacies de garde</h1>
+        <p class="page-sub">Pharmacies assurant la permanence 24h/24 dans votre secteur</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="filter-bar">
+        <div class="search-input-wrap">
+            <span class="si-icon">📍</span>
+            <select id="district-filter" class="filter-input" style="padding-left:2.5rem">
+                <option value="">Tous les quartiers</option>
+            </select>
+        </div>
+        <label class="toggle-label">
+            <input type="checkbox" id="guard-only" checked>
+            <span class="toggle-track"></span>
+            <span>Garde uniquement</span>
+        </label>
+        <div class="results-count" id="results-count"></div>
+    </div>
+
+    <div class="pharmacies-grid" id="pharmacies-grid">
+        <div class="loading-state"><div class="loader"></div><p>Chargement...</p></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allPharmacies = [];
+const grid = document.getElementById('pharmacies-grid');
+const districtFilter = document.getElementById('district-filter');
+const guardOnly = document.getElementById('guard-only');
+const resultsCount = document.getElementById('results-count');
+
+async function loadData() {
+    try {
+        const [pharmacies, districts] = await Promise.all([
+            fetch('/api/pharmacies').then(r => r.json()),
+            fetch('/api/pharmacies/districts').then(r => r.json())
+        ]);
+        allPharmacies = pharmacies;
+        districts.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d; opt.textContent = d;
+            districtFilter.appendChild(opt);
+        });
+        renderPharmacies();
+    } catch(e) {
+        grid.innerHTML = `<div class="error-state">❌ Erreur de chargement</div>`;
+    }
+}
+
+function renderPharmacies() {
+    let filtered = allPharmacies;
+    const district = districtFilter.value;
+    const onlyGuard = guardOnly.checked;
+
+    if (district) filtered = filtered.filter(p => p.district === district);
+    if (onlyGuard) filtered = filtered.filter(p => p.is_guard);
+
+    resultsCount.textContent = `${filtered.length} pharmacie${filtered.length > 1 ? 's' : ''}`;
+
+    if (!filtered.length) {
+        grid.innerHTML = `<div class="empty-state"><span>🔍</span><p>Aucune pharmacie trouvée</p></div>`;
+        return;
+    }
+
+    grid.innerHTML = filtered.map((p, i) => `
+        <div class="pharmacy-card ${p.is_guard ? 'guard-card' : ''}" style="animation-delay:${i*0.05}s">
+            <div class="pharmacy-card-top">
+                <div class="pharmacy-icon">${p.is_guard ? '🛡️' : '💊'}</div>
+                <div class="pharmacy-badges">
+                    ${p.is_guard ? '<span class="badge badge-guard">Garde</span>' : ''}
+                    ${p.is_open ? '<span class="badge badge-open">Ouvert</span>' : '<span class="badge badge-closed">Fermé</span>'}
+                </div>
+            </div>
+            <h3 class="pharmacy-name">${p.name}</h3>
+            <div class="pharmacy-details">
+                <div class="pharmacy-detail-row">
+                    <span>📍</span><span>${p.address}</span>
+                </div>
+                ${p.phone ? `<div class="pharmacy-detail-row">
+                    <span>📞</span><a href="tel:${p.phone}">${p.phone}</a>
+                </div>` : ''}
+                <div class="pharmacy-detail-row">
+                    <span>🕐</span><span>${p.opening_hours}</span>
+                </div>
+                ${p.district ? `<div class="pharmacy-detail-row">
+                    <span>🏘️</span><span>${p.district}</span>
+                </div>` : ''}
+            </div>
+            ${p.phone ? `<a href="tel:${p.phone}" class="pharmacy-call-btn">📞 Appeler</a>` : ''}
+        </div>
+    `).join('');
+}
+
+districtFilter.addEventListener('change', renderPharmacies);
+guardOnly.addEventListener('change', renderPharmacies);
+
+loadData();
+</script>
+{% endblock %}

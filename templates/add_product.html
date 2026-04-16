@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Ajouter un produit — Admin PharmaGuide{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-admin">
+    <div class="page-header-inner">
+        <h1 class="page-title"><span class="page-title-icon">➕</span> Espace Administration</h1>
+        <p class="page-sub">Ajout et gestion des produits pharmaceutiques</p>
+        <a href="/admin/logout" class="btn btn-outline btn-sm" style="margin-top:1rem">Déconnexion</a>
+    </div>
+</div>
+
+<div class="container">
+    <div class="admin-layout">
+        <div class="add-product-form-wrap">
+            <h2 class="form-section-title">Ajouter un médicament</h2>
+
+            <div class="alert" id="form-alert" style="display:none"></div>
+
+            <div class="add-product-form" id="product-form">
+                <div class="form-row form-row-2">
+                    <div class="form-group">
+                        <label for="name">Nom du médicament *</label>
+                        <input type="text" id="name" placeholder="ex: Paracétamol 500mg" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="category">Catégorie *</label>
+                        <select id="category">
+                            <option value="Général">Général</option>
+                            <option value="Antibiotique">Antibiotique</option>
+                            <option value="Antalgique">Antalgique</option>
+                            <option value="Anti-inflammatoire">Anti-inflammatoire</option>
+                            <option value="Antiparasitaire">Antiparasitaire</option>
+                            <option value="Antihistaminique">Antihistaminique</option>
+                            <option value="Gastro-entérologie">Gastro-entérologie</option>
+                            <option value="Vitamine">Vitamine</option>
+                            <option value="Complément alimentaire">Complément alimentaire</option>
+                            <option value="Cardiovasculaire">Cardiovasculaire</option>
+                            <option value="Dermatologie">Dermatologie</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="image">Image du produit</label>
+                    <div class="image-upload-zone" id="image-upload-zone">
+                        <input type="file" id="image" accept="image/*" style="display:none">
+                        <div class="upload-preview" id="upload-preview">
+                            <span class="upload-icon">📷</span>
+                            <p>Cliquez ou glissez une image ici</p>
+                            <span class="upload-formats">PNG, JPG, WEBP — Max 16MB</span>
+                        </div>
+                        <img id="preview-img" style="display:none; max-height:200px; border-radius:8px; object-fit:cover;">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="symptoms">Symptômes traités *</label>
+                    <textarea id="symptoms" rows="2" placeholder="ex: Fièvre, maux de tête, douleurs musculaires..." required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="dosage">Posologie *</label>
+                    <textarea id="dosage" rows="3" placeholder="ex: Adultes: 500mg toutes les 6h. Maximum 4 prises/jour..." required></textarea>
+                </div>
+
+                <div class="form-row form-row-2">
+                    <div class="form-group">
+                        <label for="side_effects">Effets secondaires</label>
+                        <textarea id="side_effects" rows="3" placeholder="ex: Rares à doses normales: éruption cutanée..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="precautions">Précautions</label>
+                        <textarea id="precautions" rows="3" placeholder="ex: Ne pas dépasser la dose recommandée..."></textarea>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="doctor_cases">Cas nécessitant un médecin</label>
+                    <textarea id="doctor_cases" rows="2" placeholder="ex: Fièvre persistante > 48h, symptômes graves..."></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" id="reset-btn" class="btn btn-outline">Réinitialiser</button>
+                    <button type="button" id="submit-btn" class="btn btn-primary">
+                        <span id="submit-label">➕ Ajouter le médicament</span>
+                        <div class="btn-loader" id="btn-loader" style="display:none"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="admin-products-list">
+            <h2 class="form-section-title">Médicaments enregistrés</h2>
+            <div id="admin-products-grid">
+                <div class="loading-state"><div class="loader"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const imageZone = document.getElementById('image-upload-zone');
+const imageInput = document.getElementById('image');
+const uploadPreview = document.getElementById('upload-preview');
+const previewImg = document.getElementById('preview-img');
+const alertBox = document.getElementById('form-alert');
+
+// Image upload UI
+imageZone.addEventListener('click', () => imageInput.click());
+imageZone.addEventListener('dragover', e => { e.preventDefault(); imageZone.classList.add('drag-over'); });
+imageZone.addEventListener('dragleave', () => imageZone.classList.remove('drag-over'));
+imageZone.addEventListener('drop', e => {
+    e.preventDefault();
+    imageZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) { imageInput.files = e.dataTransfer.files; showPreview(file); }
+});
+imageInput.addEventListener('change', e => { if (e.target.files[0]) showPreview(e.target.files[0]); });
+
+function showPreview(file) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+        uploadPreview.style.display = 'none';
+        previewImg.src = ev.target.result;
+        previewImg.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+}
+
+// Submit
+document.getElementById('submit-btn').addEventListener('click', async () => {
+    const name = document.getElementById('name').value.trim();
+    const symptoms = document.getElementById('symptoms').value.trim();
+    const dosage = document.getElementById('dosage').value.trim();
+
+    if (!name || !symptoms || !dosage) {
+        showAlert('Veuillez remplir les champs obligatoires (*)','error');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('symptoms', symptoms);
+    formData.append('dosage', dosage);
+    formData.append('side_effects', document.getElementById('side_effects').value.trim());
+    formData.append('precautions', document.getElementById('precautions').value.trim());
+    formData.append('doctor_cases', document.getElementById('doctor_cases').value.trim());
+    formData.append('category', document.getElementById('category').value);
+    if (imageInput.files[0]) formData.append('image', imageInput.files[0]);
+
+    document.getElementById('submit-label').style.display = 'none';
+    document.getElementById('btn-loader').style.display = 'block';
+    document.getElementById('submit-btn').disabled = true;
+
+    try {
+        const resp = await fetch('/api/products', { method: 'POST', body: formData });
+        const data = await resp.json();
+        if (resp.ok) {
+            showAlert(`✅ "${data.name}" ajouté avec succès !`, 'success');
+            resetForm();
+            loadAdminProducts();
+        } else {
+            showAlert(`❌ Erreur: ${data.error}`, 'error');
+        }
+    } catch(e) {
+        showAlert('❌ Erreur de connexion au serveur', 'error');
+    } finally {
+        document.getElementById('submit-label').style.display = 'inline';
+        document.getElementById('btn-loader').style.display = 'none';
+        document.getElementById('submit-btn').disabled = false;
+    }
+});
+
+function resetForm() {
+    ['name','symptoms','dosage','side_effects','precautions','doctor_cases'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+    document.getElementById('category').value = 'Général';
+    imageInput.value = '';
+    uploadPreview.style.display = 'flex';
+    previewImg.style.display = 'none';
+}
+
+document.getElementById('reset-btn').addEventListener('click', resetForm);
+
+function showAlert(msg, type) {
+    alertBox.textContent = msg;
+    alertBox.className = `alert alert-${type}`;
+    alertBox.style.display = 'block';
+    setTimeout(() => alertBox.style.display = 'none', 5000);
+}
+
+// Admin product list
+async function loadAdminProducts() {
+    const grid = document.getElementById('admin-products-grid');
+    try {
+        const products = await fetch('/api/products').then(r => r.json());
+        if (!products.length) {
+            grid.innerHTML = '<p style="color:var(--text-muted)">Aucun produit enregistré.</p>';
+            return;
+        }
+        grid.innerHTML = `<div class="admin-product-list">` + products.map(p => `
+            <div class="admin-product-item">
+                <img src="/static/images/products/${p.image}" onerror="this.src='/static/images/products/default.png'" alt="${p.name}">
+                <div class="admin-product-info">
+                    <span class="admin-product-name">${p.name}</span>
+                    <span class="admin-product-cat">${p.category}</span>
+                </div>
+                <button class="btn-delete" onclick="deleteProduct(${p.id}, '${p.name.replace(/'/g,"\\'")}')">🗑️</button>
+            </div>
+        `).join('') + `</div>`;
+    } catch(e) {}
+}
+
+async function deleteProduct(id, name) {
+    if (!confirm(`Supprimer "${name}" ?`)) return;
+    try {
+        const resp = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+        if (resp.ok) { showAlert(`✅ "${name}" supprimé`, 'success'); loadAdminProducts(); }
+        else showAlert('❌ Erreur lors de la suppression', 'error');
+    } catch(e) { showAlert('❌ Erreur de connexion', 'error'); }
+}
+
+loadAdminProducts();
+</script>
+{% endblock %}

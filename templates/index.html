@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}PharmaGuide — Votre santé, notre priorité{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-bg">
+        <div class="hero-orb hero-orb-1"></div>
+        <div class="hero-orb hero-orb-2"></div>
+        <div class="hero-grid"></div>
+    </div>
+    <div class="hero-content">
+        <div class="hero-badge">Service de santé numérique</div>
+        <h1 class="hero-title">
+            Votre santé,<br>
+            <em>bien guidée.</em>
+        </h1>
+        <p class="hero-sub">
+            Trouvez médicaments, pharmacies de garde et services médicaux près de chez vous — rapidement et simplement.
+        </p>
+        <div class="hero-search-wrap">
+            <div class="hero-search">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="hero-search-input" placeholder="Rechercher un médicament, symptôme..." autocomplete="off">
+                <button class="search-btn" id="hero-search-btn">Chercher</button>
+            </div>
+            <div class="search-suggestions" id="search-suggestions"></div>
+        </div>
+        <div class="hero-actions">
+            <a href="/pharmacies" class="btn btn-outline">Pharmacies de garde</a>
+            <a href="/open-pharmacies" class="btn btn-outline">Pharmacies ouvertes</a>
+        </div>
+    </div>
+    <div class="hero-visual">
+        <div class="hero-card-float hcf-1">
+            <span class="hcf-icon">💊</span>
+            <span>Paracétamol 500mg</span>
+        </div>
+        <div class="hero-card-float hcf-2">
+            <span class="hcf-icon">🟢</span>
+            <span>12 pharmacies ouvertes</span>
+        </div>
+        <div class="hero-card-float hcf-3">
+            <span class="hcf-icon">🏥</span>
+            <span>CHU Sylvanus Olympio</span>
+        </div>
+    </div>
+</section>
+
+<section class="stats-bar">
+    <div class="stat-item" id="stat-products">
+        <div class="stat-num" data-target="0">—</div>
+        <div class="stat-label">Médicaments</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item" id="stat-pharmacies">
+        <div class="stat-num" data-target="0">—</div>
+        <div class="stat-label">Pharmacies</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item" id="stat-open">
+        <div class="stat-num" data-target="0">—</div>
+        <div class="stat-label">Ouvertes maintenant</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+        <div class="stat-num">6</div>
+        <div class="stat-label">Services médicaux</div>
+    </div>
+</section>
+
+<section class="features">
+    <h2 class="section-title">Tout ce dont vous avez besoin</h2>
+    <div class="features-grid">
+        <a href="/products" class="feature-card">
+            <div class="feature-icon">💊</div>
+            <h3>Produits pharmaceutiques</h3>
+            <p>Consultez la fiche complète de chaque médicament : posologie, effets secondaires, précautions.</p>
+            <span class="feature-link">Explorer →</span>
+        </a>
+        <a href="/pharmacies" class="feature-card">
+            <div class="feature-icon">🛡️</div>
+            <h3>Pharmacies de garde</h3>
+            <p>Trouvez rapidement les pharmacies de garde dans votre quartier, 24h/24.</p>
+            <span class="feature-link">Voir les gardes →</span>
+        </a>
+        <a href="/open-pharmacies" class="feature-card feature-card-accent">
+            <div class="feature-icon">🟢</div>
+            <h3>Pharmacies ouvertes</h3>
+            <p>Localisation en temps réel des pharmacies ouvertes, triées par distance.</p>
+            <span class="feature-link">Trouver maintenant →</span>
+        </a>
+        <a href="/medical-services" class="feature-card">
+            <div class="feature-icon">🏥</div>
+            <h3>Services médicaux</h3>
+            <p>Hôpitaux, cliniques, centres d'imagerie : trouvez le bon établissement.</p>
+            <span class="feature-link">Voir les services →</span>
+        </a>
+        <a href="/ai-prescription" class="feature-card feature-card-ai">
+            <div class="feature-icon">🧠</div>
+            <h3>Prescription par IA <span class="badge-soon">Bientôt</span></h3>
+            <p>Décrivez vos symptômes et obtenez des suggestions médicamenteuses intelligentes.</p>
+            <span class="feature-link">Découvrir →</span>
+        </a>
+        <a href="/admin/add-product" class="feature-card">
+            <div class="feature-icon">➕</div>
+            <h3>Espace admin</h3>
+            <p>Ajoutez et gérez les médicaments de la base de données pharmaceutique.</p>
+            <span class="feature-link">Administration →</span>
+        </a>
+    </div>
+</section>
+
+<section class="emergency-banner">
+    <div class="emergency-inner">
+        <span class="emergency-icon">🚨</span>
+        <div>
+            <strong>Urgence médicale ?</strong>
+            <span>Contactez les services d'urgence locaux de votre région</span>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Stats animation
+async function loadStats() {
+    try {
+        const [products, pharmacies, openPharms] = await Promise.all([
+            fetch('/api/products').then(r => r.json()),
+            fetch('/api/pharmacies').then(r => r.json()),
+            fetch('/api/pharmacies/open').then(r => r.json())
+        ]);
+        animateNum(document.querySelector('#stat-products .stat-num'), products.length);
+        animateNum(document.querySelector('#stat-pharmacies .stat-num'), pharmacies.length);
+        animateNum(document.querySelector('#stat-open .stat-num'), openPharms.length);
+    } catch(e) {}
+}
+
+function animateNum(el, target) {
+    if (!el) return;
+    let start = 0;
+    const step = () => {
+        start = Math.min(start + Math.ceil(target / 20), target);
+        el.textContent = start;
+        if (start < target) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+
+// Hero search
+const heroInput = document.getElementById('hero-search-input');
+const suggestionsBox = document.getElementById('search-suggestions');
+let debounce;
+
+heroInput.addEventListener('input', () => {
+    clearTimeout(debounce);
+    const q = heroInput.value.trim();
+    if (q.length < 2) { suggestionsBox.innerHTML = ''; suggestionsBox.classList.remove('visible'); return; }
+    debounce = setTimeout(() => fetchSuggestions(q), 300);
+});
+
+async function fetchSuggestions(q) {
+    try {
+        const data = await fetch(`/api/products?search=${encodeURIComponent(q)}`).then(r => r.json());
+        if (!data.length) { suggestionsBox.innerHTML = ''; suggestionsBox.classList.remove('visible'); return; }
+        suggestionsBox.innerHTML = data.slice(0, 5).map(p =>
+            `<a href="/products/${p.id}" class="suggestion-item">
+                <span class="sug-icon">💊</span>
+                <span class="sug-name">${p.name}</span>
+                <span class="sug-symptoms">${p.symptoms.substring(0,50)}...</span>
+            </a>`
+        ).join('');
+        suggestionsBox.classList.add('visible');
+    } catch(e) {}
+}
+
+document.getElementById('hero-search-btn').addEventListener('click', () => {
+    const q = heroInput.value.trim();
+    if (q) window.location.href = `/products?search=${encodeURIComponent(q)}`;
+});
+
+heroInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('hero-search-btn').click();
+});
+
+document.addEventListener('click', e => {
+    if (!e.target.closest('.hero-search-wrap')) {
+        suggestionsBox.classList.remove('visible');
+    }
+});
+
+loadStats();
+</script>
+{% endblock %}

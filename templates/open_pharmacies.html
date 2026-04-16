@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Pharmacies ouvertes — PharmaGuide{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-open">
+    <div class="page-header-inner">
+        <h1 class="page-title"><span class="page-title-icon">🟢</span> Pharmacies ouvertes</h1>
+        <p class="page-sub">Affichage en temps réel des pharmacies accessibles maintenant, triées par proximité</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="gps-banner" id="gps-banner">
+        <div class="gps-icon">📍</div>
+        <div class="gps-text">
+            <strong>Activer la géolocalisation</strong>
+            <span>Pour afficher les distances réelles depuis votre position</span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="gps-btn">Activer GPS</button>
+    </div>
+
+    <div class="gps-status" id="gps-status"></div>
+
+    <div class="filter-bar">
+        <div class="sort-label">🔢 Triées par distance</div>
+        <div class="live-indicator">
+            <span class="live-dot"></span>
+            Temps réel
+        </div>
+        <div class="results-count" id="results-count"></div>
+    </div>
+
+    <div class="pharmacies-grid open-grid" id="pharmacies-grid">
+        <div class="loading-state"><div class="loader"></div><p>Localisation en cours...</p></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const grid = document.getElementById('pharmacies-grid');
+const resultsCount = document.getElementById('results-count');
+const gpsBanner = document.getElementById('gps-banner');
+const gpsStatus = document.getElementById('gps-status');
+let userPosition = null;
+
+async function loadOpenPharmacies(lat, lon) {
+    let url = '/api/pharmacies/open';
+    if (lat && lon) url += `?lat=${lat}&lon=${lon}`;
+
+    try {
+        const pharmacies = await fetch(url).then(r => r.json());
+        resultsCount.textContent = `${pharmacies.length} pharmacie${pharmacies.length > 1 ? 's' : ''} ouverte${pharmacies.length > 1 ? 's' : ''}`;
+
+        if (!pharmacies.length) {
+            grid.innerHTML = `<div class="empty-state"><span>😔</span><p>Aucune pharmacie ouverte trouvée</p></div>`;
+            return;
+        }
+
+        grid.innerHTML = pharmacies.map((p, i) => {
+            const dist = p.distance_km;
+            const distLabel = dist < 1
+                ? `${Math.round(dist * 1000)}m`
+                : `${dist}km`;
+            const distClass = dist < 1 ? 'dist-near' : dist < 3 ? 'dist-mid' : 'dist-far';
+
+            return `
+            <div class="pharmacy-card open-pharmacy-card" style="animation-delay:${i*0.06}s">
+                <div class="open-rank">#${i + 1}</div>
+                <div class="pharmacy-card-top">
+                    <div class="pharmacy-icon">${p.is_guard ? '🛡️' : '💊'}</div>
+                    <div class="pharmacy-badges">
+                        ${p.is_guard ? '<span class="badge badge-guard">Garde</span>' : ''}
+                        <span class="badge badge-open">Ouvert</span>
+                        <span class="badge ${distClass}">${distLabel}</span>
+                    </div>
+                </div>
+                <h3 class="pharmacy-name">${p.name}</h3>
+                <div class="pharmacy-details">
+                    <div class="pharmacy-detail-row"><span>📍</span><span>${p.address}</span></div>
+                    ${p.phone ? `<div class="pharmacy-detail-row"><span>📞</span><a href="tel:${p.phone}">${p.phone}</a></div>` : ''}
+                    <div class="pharmacy-detail-row"><span>🕐</span><span>${p.opening_hours}</span></div>
+                    ${p.district ? `<div class="pharmacy-detail-row"><span>🏘️</span><span>${p.district}</span></div>` : ''}
+                </div>
+                <div class="open-card-footer">
+                    <div class="distance-bar">
+                        <div class="distance-fill" style="width:${Math.min((dist / 10) * 100, 100)}%"></div>
+                    </div>
+                    ${p.phone ? `<a href="tel:${p.phone}" class="pharmacy-call-btn">📞 Appeler</a>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+    } catch(e) {
+        grid.innerHTML = `<div class="error-state">❌ Erreur de chargement</div>`;
+    }
+}
+
+document.getElementById('gps-btn').addEventListener('click', () => {
+    if (!navigator.geolocation) {
+        gpsStatus.textContent = '❌ Géolocalisation non supportée par votre navigateur';
+        return;
+    }
+    gpsStatus.innerHTML = '<div class="loader-sm"></div> Localisation en cours...';
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            userPosition = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+            gpsBanner.style.display = 'none';
+            gpsStatus.innerHTML = `✅ Position obtenue — affichage des distances réelles`;
+            setTimeout(() => gpsStatus.innerHTML = '', 3000);
+            loadOpenPharmacies(userPosition.lat, userPosition.lon);
+        },
+        err => {
+            gpsStatus.innerHTML = `⚠️ Géolocalisation refusée — distances simulées`;
+            setTimeout(() => gpsStatus.innerHTML = '', 4000);
+        }
+    );
+});
+
+// Auto-refresh every 5 minutes
+loadOpenPharmacies();
+setInterval(() => loadOpenPharmacies(userPosition?.lat, userPosition?.lon), 300000);
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Services médicaux — PharmaGuide{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-services">
+    <div class="page-header-inner">
+        <h1 class="page-title"><span class="page-title-icon">🏥</span> Services médicaux</h1>
+        <p class="page-sub">Hôpitaux, cliniques et centres spécialisés à Lomé et environs</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="filter-bar">
+        <div class="search-input-wrap">
+            <span class="si-icon">🔍</span>
+            <input type="text" id="search-input" placeholder="Rechercher par nom ou service..." class="filter-input">
+        </div>
+        <select id="type-filter" class="filter-select">
+            <option value="">Tous les types</option>
+        </select>
+        <div class="results-count" id="results-count"></div>
+    </div>
+
+    <div class="services-grid" id="services-grid">
+        <div class="loading-state"><div class="loader"></div><p>Chargement...</p></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allServices = [];
+const grid = document.getElementById('services-grid');
+const searchInput = document.getElementById('search-input');
+const typeFilter = document.getElementById('type-filter');
+const resultsCount = document.getElementById('results-count');
+
+const typeIcons = {
+    'Hôpital public': '🏛️',
+    'Clinique privée': '🏥',
+    'Centre de santé': '🩺',
+    'Centre d\'imagerie': '🔬',
+};
+
+async function loadData() {
+    try {
+        const [services, types] = await Promise.all([
+            fetch('/api/services').then(r => r.json()),
+            fetch('/api/services/types').then(r => r.json())
+        ]);
+        allServices = services;
+        types.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t; opt.textContent = t;
+            typeFilter.appendChild(opt);
+        });
+        renderServices(allServices);
+    } catch(e) {
+        grid.innerHTML = `<div class="error-state">❌ Erreur de chargement</div>`;
+    }
+}
+
+function renderServices(services) {
+    resultsCount.textContent = `${services.length} établissement${services.length > 1 ? 's' : ''}`;
+    if (!services.length) {
+        grid.innerHTML = `<div class="empty-state"><span>🔍</span><p>Aucun service trouvé</p></div>`;
+        return;
+    }
+
+    grid.innerHTML = services.map((s, i) => {
+        const icon = typeIcons[s.type] || '🏥';
+        const serviceList = s.services ? s.services.split(', ').slice(0, 4) : [];
+        return `
+        <div class="service-card" style="animation-delay:${i*0.06}s">
+            <div class="service-card-top">
+                <div class="service-icon-wrap">
+                    <span class="service-big-icon">${icon}</span>
+                </div>
+                <div class="service-type-badge">${s.type}</div>
+            </div>
+            <h3 class="service-name">${s.name}</h3>
+            <div class="service-details">
+                <div class="service-detail-row"><span>📍</span><span>${s.address}</span></div>
+                ${s.phone ? `<div class="service-detail-row"><span>📞</span><a href="tel:${s.phone}">${s.phone}</a></div>` : ''}
+                ${s.district ? `<div class="service-detail-row"><span>🏘️</span><span>${s.district}</span></div>` : ''}
+            </div>
+            ${serviceList.length ? `
+            <div class="service-tags">
+                <p class="service-tags-label">Services :</p>
+                <div class="service-tags-list">
+                    ${serviceList.map(sv => `<span class="service-tag">${sv.trim()}</span>`).join('')}
+                    ${s.services.split(', ').length > 4 ? `<span class="service-tag service-tag-more">+${s.services.split(', ').length - 4}</span>` : ''}
+                </div>
+            </div>` : ''}
+            ${s.pricing ? `
+            <div class="service-pricing">
+                <span class="pricing-icon">💰</span>
+                <span>${s.pricing.split('. ')[0]}</span>
+            </div>` : ''}
+            ${s.phone ? `<a href="tel:${s.phone}" class="pharmacy-call-btn">📞 Contacter</a>` : ''}
+        </div>`;
+    }).join('');
+}
+
+function filter() {
+    const q = searchInput.value.toLowerCase().trim();
+    const type = typeFilter.value;
+    let filtered = allServices;
+    if (q) filtered = filtered.filter(s => s.name.toLowerCase().includes(q) || (s.services || '').toLowerCase().includes(q));
+    if (type) filtered = filtered.filter(s => s.type === type);
+    renderServices(filtered);
+}
+
+let debounce;
+searchInput.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(filter, 250); });
+typeFilter.addEventListener('change', filter);
+
+loadData();
+</script>
+{% endblock %}

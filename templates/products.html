@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Produits pharmaceutiques — PharmaGuide{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-header-inner">
+        <h1 class="page-title"><span class="page-title-icon">💊</span> Produits pharmaceutiques</h1>
+        <p class="page-sub">Consultez notre base de données de médicaments avec fiches détaillées</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="filter-bar">
+        <div class="search-input-wrap">
+            <span class="si-icon">🔍</span>
+            <input type="text" id="search-input" placeholder="Rechercher par nom ou symptôme..." class="filter-input">
+        </div>
+        <select id="category-filter" class="filter-select">
+            <option value="">Toutes catégories</option>
+        </select>
+        <div class="results-count" id="results-count"></div>
+    </div>
+
+    <div class="products-grid" id="products-grid">
+        <div class="loading-state">
+            <div class="loader"></div>
+            <p>Chargement des produits...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let allProducts = [];
+    const grid = document.getElementById('products-grid');
+    const searchInput = document.getElementById('search-input');
+    const categoryFilter = document.getElementById('category-filter');
+    const resultsCount = document.getElementById('results-count');
+
+    // Pre-fill search from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('search')) searchInput.value = urlParams.get('search');
+
+    async function loadProducts() {
+        try {
+            console.log('🔄 Chargement des produits...');
+            
+            const productsResponse = await fetch('/api/products');
+            if (!productsResponse.ok) {
+                throw new Error(`Erreur API produits: ${productsResponse.status}`);
+            }
+            const products = await productsResponse.json();
+            
+            const categoriesResponse = await fetch('/api/products/categories');
+            if (!categoriesResponse.ok) {
+                throw new Error(`Erreur API catégories: ${categoriesResponse.status}`);
+            }
+            const categories = await categoriesResponse.json();
+            
+            console.log('✅ Produits chargés:', products.length);
+            console.log('✅ Catégories chargées:', categories);
+            
+            allProducts = products;
+
+            // Populate category filter
+            categories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat; 
+                opt.textContent = cat;
+                categoryFilter.appendChild(opt);
+            });
+
+            renderProducts(allProducts);
+        } catch(e) {
+            console.error('❌ Erreur de chargement:', e);
+            grid.innerHTML = `<div class="error-state">❌ Erreur de chargement: ${e.message} <button onclick="location.reload()">Réessayer</button></div>`;
+        }
+    }
+
+    function renderProducts(products) {
+        resultsCount.textContent = `${products.length} produit${products.length > 1 ? 's' : ''}`;
+        if (!products.length) {
+            grid.innerHTML = `<div class="empty-state"><span>🔍</span><p>Aucun produit trouvé</p></div>`;
+            return;
+        }
+        grid.innerHTML = products.map((p, i) => `
+            <a href="/products/${p.id}" class="product-card" style="animation-delay:${i * 0.05}s">
+                <div class="product-img-wrap">
+                    <img src="/static/images/products/${p.image}" alt="${p.name}" 
+                         onerror="this.src='/static/images/products/default.png'" 
+                         loading="lazy">
+                    <span class="product-category-badge">${p.category}</span>
+                </div>
+                <div class="product-info">
+                    <h3 class="product-name">${p.name}</h3>
+                    <p class="product-symptoms">${p.symptoms.substring(0, 80)}${p.symptoms.length > 80 ? '...' : ''}</p>
+                    <span class="product-cta">Voir la fiche →</span>
+                </div>
+            </a>
+        `).join('');
+    }
+
+    function filterProducts() {
+        const q = searchInput.value.toLowerCase().trim();
+        const cat = categoryFilter.value;
+        let filtered = allProducts;
+        if (q) filtered = filtered.filter(p =>
+            p.name.toLowerCase().includes(q) || p.symptoms.toLowerCase().includes(q)
+        );
+        if (cat) filtered = filtered.filter(p => p.category === cat);
+        renderProducts(filtered);
+    }
+
+    // Event listeners
+    let debounce;
+    searchInput.addEventListener('input', () => { 
+        clearTimeout(debounce); 
+        debounce = setTimeout(filterProducts, 250); 
+    });
+    categoryFilter.addEventListener('change', filterProducts);
+
+    // Load products on page load
+    loadProducts();
+});
+</script>
+{% endblock %}

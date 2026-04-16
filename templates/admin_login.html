@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Connexion Admin — PharmaGuide{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <div class="login-card">
+        <div class="login-header">
+            <span class="login-cross">✚</span>
+            <h1>Administration</h1>
+            <p>Connectez-vous pour gérer les produits</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-error">❌ {{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/admin/login" class="login-form">
+            <div class="form-group">
+                <label for="username">Identifiant</label>
+                <input type="text" id="username" name="username" placeholder="admin" required autofocus>
+            </div>
+            <div class="form-group">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" name="password" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%">Connexion →</button>
+        </form>
+
+        <p class="login-back"><a href="/">← Retour à l'accueil</a></p>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PharmaGuide{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar" id="navbar">
+        <div class="nav-inner">
+            <a href="/" class="nav-logo">
+                <span class="logo-cross">✚</span>
+                <span class="logo-text">PharmaGuide</span>
+            </a>
+
+            <button class="hamburger" id="hamburger" aria-label="Menu">
+                <span></span><span></span><span></span>
+            </button>
+
+            <ul class="nav-links" id="nav-links">
+                <li><a href="/" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">
+                    <span class="nav-icon">🏠</span> Accueil
+                </a></li>
+                <li><a href="/products" class="nav-link {% if request.endpoint in ['products_page','product_detail'] %}active{% endif %}">
+                    <span class="nav-icon">💊</span> Produits
+                </a></li>
+                <li><a href="/pharmacies" class="nav-link {% if request.endpoint == 'pharmacies_page' %}active{% endif %}">
+                    <span class="nav-icon">🛡️</span> Garde
+                </a></li>
+                <li><a href="/open-pharmacies" class="nav-link {% if request.endpoint == 'open_pharmacies_page' %}active{% endif %}">
+                    <span class="nav-icon">🟢</span> Ouvertes
+                </a></li>
+                <li><a href="/medical-services" class="nav-link {% if request.endpoint == 'medical_services_page' %}active{% endif %}">
+                    <span class="nav-icon">🏥</span> Services
+                </a></li>
+                <li><a href="/admin/add-product" class="nav-link {% if request.endpoint == 'add_product_page' %}active{% endif %}">
+                    <span class="nav-icon">➕</span> Admin
+                </a></li>
+                <li><a href="/ai-prescription" class="nav-link nav-ai {% if request.endpoint == 'ai_prescription_page' %}active{% endif %}">
+                    <span class="nav-icon">🧠</span> IA
+                </a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <div class="footer-brand">
+                <span class="logo-cross">✚</span>
+                <span>PharmaGuide</span>
+            </div>
+            <p class="footer-disclaimer">Les informations médicales fournies sont à titre informatif uniquement et ne remplacent pas un avis médical professionnel.</p>
+            <p class="footer-copy">© 2024 PharmaGuide — Tous droits réservés</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
